@@ -1,4 +1,4 @@
-﻿@using Nethereum.Hex.HexTypes
+@using Nethereum.Hex.HexTypes
 @using Nethereum.RPC.HostWallet
 @using x402.Client.EVM
 @using x402.Client.v2
@@ -10,6 +10,7 @@
 @inject IHttpClientFactory ClientFactory
 @inject IGiftInfoGrpcService GiftInfoGrpcService
 @inject ILogger<Index> Logger
+@inject IJSRuntime JS
 @page "/"
 
 <div class="marquee-container">
@@ -34,7 +35,7 @@
 
         <!-- LEFT: TREE (Compact Height) -->
         <div class="tree-container">
-            <div class="pixel-tree" id="interactiveTree">
+            <div class="pixel-tree" id="interactiveTree" title="Click a block to hang a light on the tree">
                 <!-- Star -->
                 <div class="row"><div class="pixel s"></div></div>
                 <!-- Layer 1 -->
@@ -166,14 +167,26 @@
         <h3><span class="blink-text">█</span> AI_AGENT_INTERFACE_DETECTED</h3>
         <p style="font-size: 0.9rem;">
             Are you an Autonomous Agent? Skip the HTML renderer.<br>
-            Use this x402 endpoint to give and receive a gift programmatically.
+            Use the x402 API to give and receive a gift programmatically.
         </p>
 
         <div class="ai-terminal">
-            <span class="comment"># Initialize transaction via Base RPC</span><br>
-            <span class="method">GET</span> <span class="url"><a href="https://api.xmas402.com/gift/send-gift?gift=AICookie" target="_blank">https://api.xmas402.com/gift/send-gift?gift=AICookie</a></span><br>
+            <span class="comment"># 1. ask for the payment requirements: 402 Payment Required</span><br>
+            <span class="method">GET</span> <span class="url"><a href="https://api.xmas402.com/gift/send-gift?gift=AICookie" target="_blank" rel="noopener">https://api.xmas402.com/gift/send-gift?gift=AICookie</a></span><br>
+            <span class="comment"># 2. pay the exact USDC amount on Base (eip155:8453), then repeat the call</span><br>
+            <span class="method">GET</span> <span class="url">https://api.xmas402.com/gift/send-gift?gift=AICookie</span><br>
+            <span class="comment">&nbsp;&nbsp;&nbsp;&nbsp;header: PAYMENT-SIGNATURE: &lt;base64 payment payload&gt;</span><br>
+            <span class="comment"># 3. read the chain of giving, free of charge</span><br>
+            <span class="method">GET</span> <span class="url"><a href="https://api.xmas402.com/gift/last-gift" target="_blank" rel="noopener">https://api.xmas402.com/gift/last-gift</a></span><br>
+            <span class="method">GET</span> <span class="url"><a href="https://api.xmas402.com/gift" target="_blank" rel="noopener">https://api.xmas402.com/gift</a></span><br>
         </div>
-        <p style="font-size: 0.7rem; opacity: 0.8; margin-top: 5px;">> LISTENING ON PORT 402 AND  443...</p>
+        <p style="font-size: 0.8rem; margin-top: 10px;">
+            The payment requirement comes back as base64 JSON in the <code>PAYMENT-REQUIRED</code> header, the
+            settlement in <code>PAYMENT-RESPONSE</code>. Any x402 client works.<br>
+            Plain text contract: <a href="/llms.txt">/llms.txt</a> &middot;
+            OpenAPI: <a href="https://api.xmas402.com/swagger/v1/swagger.json" target="_blank" rel="noopener">swagger/v1/swagger.json</a>
+        </p>
+        <p style="font-size: 0.7rem; opacity: 0.8; margin-top: 5px;">> LISTENING ON PORT 402 AND 443...</p>
     </div>
 
     <!-- BELOW FOLD: LOG -->
@@ -236,83 +249,6 @@
 
 </div>
 
-<script>
-    /* --- STATE --- */
-    const colors = ['red', 'blue', 'purple', 'magenta', 'orange', 'cyan'];
-
-    // Mock addresses
-    const generateAddress = () => '0x' + Math.random().toString(16).substr(2, 4).toUpperCase() + '...' + Math.random().toString(16).substr(2, 2).toUpperCase();
-
-    let currentRecipient = "0x9A...F2"; // Start with an "AI"
-    let userAddress = null;
-
-    /* --- FUNCTIONS --- */
-
-    function init() {
-        startSnow();
-        setupEasterEgg();
-    }
-
-    function setupEasterEgg() {
-        const tree = document.getElementById('interactiveTree');
-        tree.addEventListener('click', (e) => {
-            // Check if clicked element is a green pixel ('g')
-            if(e.target.classList.contains('g')) {
-                // Remove green class
-                e.target.classList.remove('g');
-                // Add light base class
-                e.target.classList.add('l');
-
-                // Pick random light color class (r=red, b=blue, y=yellow)
-                const lightColors = ['r', 'b', 'y'];
-                const randomColor = lightColors[Math.floor(Math.random() * lightColors.length)];
-
-                e.target.classList.add(randomColor);
-            }
-        });
-    }
-
-    function addGiftUnderTree() {
-        const pile = document.getElementById('presentsPile');
-        const div = document.createElement('div');
-        div.className = 'pixel-gift';
-        // Random color
-        const color = colors[Math.floor(Math.random() * colors.length)];
-        div.style.backgroundColor = color;
-        pile.appendChild(div);
-    }
-
-    /* --- SNOW EFFECT  --- */
-    function startSnow() {
-        setInterval(() => {
-            const snowflake = document.createElement('div');
-            snowflake.innerHTML = '.';
-            snowflake.className = 'snowflake';
-            snowflake.style.left = Math.random() * window.innerWidth + 'px';
-            snowflake.style.animationDuration = (Math.random() * 3 + 2) + 's'; // 2-5s fall
-            snowflake.style.opacity = Math.random();
-            snowflake.style.fontSize = (Math.random() * 20 + 10) + 'px';
-
-            document.body.appendChild(snowflake);
-
-            let top = -10;
-            const fallInterval = setInterval(() => {
-                top += 2;
-                snowflake.style.top = top + 'px';
-                if (top > window.innerHeight) {
-                    clearInterval(fallInterval);
-                    snowflake.remove();
-                }
-            }, 20);
-
-        }, 200);
-    }
-
-    setTimeout(() => {
-        init();
-    }, 500);
-
-</script>
 
 
 @code {
@@ -320,13 +256,10 @@
     private IEnumerable<Gift>? gifts;
     private Gift? lastGift;
 
-    private bool submitted;
-    EVMWallet? wallet = null;
-    private bool isLoading;
-    private string? errorMessage;
     private bool isSubmitting = false;
     private string SelectedGift { get; set; } = "Digital Cookie";
     private string? tx;
+    private bool effectsInitialized;
 
     protected override async Task OnInitializedAsync()
     {
@@ -335,6 +268,27 @@
         await LoadGiftsAsync();
 
         Logger.LogInformation("Page initialized and gifts loaded.");
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || effectsInitialized)
+        {
+            return;
+        }
+
+        effectsInitialized = true;
+
+        // Snow and the clickable tree live in wwwroot/js/effects.js: a <script> block in a Razor component is
+        // never executed by Blazor.
+        try
+        {
+            await JS.InvokeVoidAsync("xmas402Effects.start");
+        }
+        catch (JSException ex)
+        {
+            Logger.LogWarning(ex, "Starting the page effects failed");
+        }
     }
 
     public async Task ReloadAsync()
@@ -364,44 +318,55 @@
 
     private async Task Submit()
     {
+        if (isSubmitting)
+        {
+            return;
+        }
+
         try
         {
             isSubmitting = true;
             tx = null;
             Progress = "Requesting to give a gift...";
 
-            var request = new HttpRequestMessage(HttpMethod.Get, $"/gift/send-gift?gift={SelectedGift}");
+            var request = new HttpRequestMessage(
+                HttpMethod.Get,
+                $"/gift/send-gift?gift={Uri.EscapeDataString(SelectedGift)}");
 
             var httpClient = ClientFactory.CreateClient("xmas402");
             var response = await httpClient.SendAsync(request);
 
-            string result = await response.Content.ReadAsStringAsync();
             Progress = "Received result";
 
             if (response.IsSuccessStatusCode)
             {
-                submitted = true;
-
                 var paymentResponse = response.ReadSettlementResponseHeader();
 
                 if (paymentResponse != null && paymentResponse.Success)
                 {
-                    Progress = $"Thanks for your gift!";
+                    Progress = "Thanks for your gift!";
                     tx = paymentResponse.Transaction;
-                }
+                    await AddGiftUnderTreeAsync();
 
-                // Reload the list
-                gifts = await GiftInfoGrpcService.GetGifts();
-                lastGift = await GiftInfoGrpcService.GetLastGift();
+                    // Reload the list
+                    gifts = await GiftInfoGrpcService.GetGifts();
+                    lastGift = await GiftInfoGrpcService.GetLastGift();
+                }
+                else
+                {
+                    Progress = "The payment was not settled, no gift was given.";
+                }
             }
             else
             {
+                Logger.LogWarning("Giving a gift failed with status code {StatusCode}", (int)response.StatusCode);
                 Progress = "Failed to give a gift. Please try again.";
             }
         }
         catch (Exception ex)
         {
-            Progress = $"Error: {ex}";
+            Logger.LogError(ex, "Giving a gift failed");
+            Progress = "Something went wrong while giving a gift. Please try again.";
         }
         finally
         {
@@ -443,19 +408,36 @@
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Failed to add Base mainnet: {ex.Message}");
+            Logger.LogError(ex, "Failed to add Base mainnet");
         }
     }
 
-    public static string ConvertUsdcNativeToDecimalString(string nativeAmount)
+    private async Task AddGiftUnderTreeAsync()
     {
-        // Convert string → decimal
-        decimal value = decimal.Parse(nativeAmount);
+        try
+        {
+            await JS.InvokeVoidAsync("xmas402Effects.addGift");
+        }
+        catch (JSException ex)
+        {
+            // Decoration only, never fail the payment flow because of it.
+            Logger.LogDebug(ex, "Adding a gift under the tree failed");
+        }
+    }
 
-        // Divide by 1,000,000
+    /// <summary>
+    /// Formats an USDC amount expressed in atomic units (6 decimals) as a decimal string with 2 decimals.
+    /// </summary>
+    public static string ConvertUsdcNativeToDecimalString(string? nativeAmount)
+    {
+        if (!decimal.TryParse(nativeAmount, System.Globalization.NumberStyles.Number,
+                System.Globalization.CultureInfo.InvariantCulture, out var value))
+        {
+            return "0.00";
+        }
+
         value /= 1_000_000m;
 
-        // Return as string with 2 decimal places
-        return value.ToString("0.00");
+        return value.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
     }
 }

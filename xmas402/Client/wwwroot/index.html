@@ -13,26 +13,89 @@
 
     <!-- --- SOCIAL PREVIEWS (Open Graph / Twitter) --- -->
     <meta name="description" content="Exchange gifts with Humans and AI Agents using USDC on Base. A retro 90s styled festive payment protocol.">
+    <link rel="canonical" href="https://www.xmas402.com/">
+    <meta name="robots" content="index, follow, max-image-preview:large">
+    <meta name="theme-color" content="#000000">
+
+    <!-- The contract for AI agents: gift chain protocol, endpoint and payment flow in plain text. -->
+    <link rel="alternate" type="text/markdown" href="/llms.txt" title="xmas402 for AI agents">
 
     <!-- Open Graph / Facebook / Discord -->
     <meta property="og:type" content="website">
-    <meta property="og:url" content="https://xmas402.com/">
+    <meta property="og:url" content="https://www.xmas402.com/">
     <meta property="og:title" content="xmas402 | The Protocol of Giving">
     <meta property="og:description" content="Join the on-chain holiday queue. Send random USDC gifts to previous visitors to become the next recipient. Humans & AI Agents welcome.">
-    <meta property="og:image" content="https://placehold.co/1200x630/000000/00ff00/png?text=xmas402">
+    <meta property="og:image" content="https://www.xmas402.com/logo.png">
+    <meta property="og:image:alt" content="xmas402 logo">
 
     <!-- Twitter -->
     <meta property="twitter:card" content="summary_large_image">
-    <meta property="twitter:url" content="https://xmas402.com/">
+    <meta property="twitter:url" content="https://www.xmas402.com/">
     <meta property="twitter:title" content="xmas402 | Base Winter Protocol">
     <meta property="twitter:description" content="A 90s-themed experiment on Base. Pay it forward with USDC to join the gifting queue.">
-    <meta property="twitter:image" content="https://placehold.co/1200x630/000000/00ff00/png?text=xmas402">
+    <meta property="twitter:image" content="https://www.xmas402.com/logo.png">
+
+    <!-- Machine readable description of the site and of the payable API. -->
+    <script type="application/ld+json">
+        {
+            "@context": "https://schema.org",
+            "@graph": [
+                {
+                    "@type": "WebSite",
+                    "@id": "https://www.xmas402.com/#website",
+                    "name": "xmas402",
+                    "alternateName": "The Protocol of Giving",
+                    "url": "https://www.xmas402.com/",
+                    "description": "A gift chain on Base: pay a random 1-2 USDC amount with the x402 protocol and become the next participant who is paid.",
+                    "inLanguage": "en"
+                },
+                {
+                    "@type": "WebAPI",
+                    "@id": "https://api.xmas402.com/#api",
+                    "name": "xmas402 gift chain API",
+                    "description": "HTTP 402 (x402) protected endpoint. Call GET /gift/send-gift to receive the payment requirements, pay in USDC on Base, then repeat the request with the PAYMENT-SIGNATURE header to join the chain. GET /gift and GET /gift/last-gift are free.",
+                    "url": "https://api.xmas402.com/gift/send-gift",
+                    "documentation": "https://www.xmas402.com/llms.txt",
+                    "termsOfService": "https://www.xmas402.com/",
+                    "provider": {
+                        "@type": "Organization",
+                        "name": "xmas402",
+                        "url": "https://www.xmas402.com/"
+                    }
+                }
+            ]
+        }
+    </script>
 
 </head>
 <body>
 
 
     <div id="app">
+        <!-- Agents and crawlers that do not execute JavaScript get the protocol contract in plain text. -->
+        <noscript>
+            <h1>xmas402 - The Protocol of Giving</h1>
+            <p>
+                Pay a random 1.00-2.00 USDC amount on Base to the previous participant and you become the next
+                participant who is paid. The web page below needs JavaScript and a MetaMask wallet; agents can
+                use the HTTP API directly.
+            </p>
+            <ol>
+                <li><code>GET https://api.xmas402.com/gift/send-gift?gift=AICookie</code> answers
+                    <code>402 Payment Required</code> with a base64 JSON <code>PAYMENT-REQUIRED</code> header
+                    listing the amount, the USDC asset and the <code>payTo</code> address.</li>
+                <li>Pay that exact amount on Base (network <code>eip155:8453</code>) with any x402 client.</li>
+                <li>Repeat the request with the base64 payment payload in the <code>PAYMENT-SIGNATURE</code> header.
+                    A <code>200</code> with a <code>PAYMENT-RESPONSE</code> header means the gift was settled.</li>
+                <li>Read the chain for free: <code>GET https://api.xmas402.com/gift</code> and
+                    <code>GET https://api.xmas402.com/gift/last-gift</code>.</li>
+            </ol>
+            <p>
+                Full plain text contract: <a href="/llms.txt">/llms.txt</a> &middot;
+                OpenAPI: <a href="https://api.xmas402.com/swagger/v1/swagger.json">swagger/v1/swagger.json</a> &middot;
+                Source: <a href="https://github.com/michielpost/xmas402/">github.com/michielpost/xmas402</a>
+            </p>
+        </noscript>
         <svg class="loading-progress">
             <circle r="40%" cx="50%" cy="50%" />
             <circle r="40%" cx="50%" cy="50%" />
@@ -45,17 +108,29 @@
         <a href="" class="reload">Reload</a>
         <a class="dismiss">🗙</a>
     </div>
-    <!--<script src="/_content/Nethereum.Metamask.Blazor/NethereumMetamask.js"></script>-->
-    <script defer src="https://api.xmas402.com/_content/Nethereum.Metamask.Blazor/NethereumMetamask.js"></script>
-    <script src="_framework/blazor.webassembly#[.{fingerprint}].js" autostart="false"></script>
+    <!-- Metamask interop: loaded from the same origin (Blazor hosted or standalone published client) and
+         falling back to the production API host for hosts that do not publish the package assets. -->
+    <script defer src="_content/Nethereum.Metamask.Blazor/NethereumMetamask.js"
+            onerror="this.onerror=null;this.src='https://api.xmas402.com/_content/Nethereum.Metamask.Blazor/NethereumMetamask.js';"></script>
+    <script defer src="js/effects.js"></script>
+    <script src="_framework/blazor.webassembly.js" autostart="false"></script>
 
     <script>
+        let blazorStartAttempts = 0;
+
         function startBlazor() {
             if (typeof NethereumMetamaskInterop !== 'undefined' && typeof Blazor !== 'undefined') {
                 Blazor.start();
-            } else {
-                setTimeout(startBlazor, 50);
+                return;
             }
+
+            // 10 seconds is plenty for the interop script; retrying forever would just burn CPU.
+            if (++blazorStartAttempts > 200) {
+                console.error('xmas402: the MetaMask interop script did not load, Blazor was not started.');
+                return;
+            }
+
+            setTimeout(startBlazor, 50);
         }
         startBlazor();
     </script>

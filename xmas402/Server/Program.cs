@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.ResponseCompression;
+using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.EntityFrameworkCore;
 using ProtoBuf.Grpc.Server;
 using System.Reflection;
@@ -33,25 +33,18 @@ builder.Services.AddControllersWithViews();
 builder.Services.AddRazorPages();
 
 var corsPolicyName = "AllowCredentialsPolicy";
+var isDevelopment = builder.Environment.IsDevelopment();
 builder.Services.AddCors(options =>
 {
     options.AddPolicy(corsPolicyName, policy =>
     {
-        policy.SetIsOriginAllowed(origin =>
-        {
-            if (!Uri.TryCreate(origin, UriKind.Absolute, out var uri)) return false;
-            var host = uri.Host;
-            return host == "xmas402.pages.dev"
-            || host.EndsWith("xmas402.pages.dev")
-            || host.EndsWith("xmas402.com")
-            || host == "xmas402.com"
-            || host.Contains("localhost"); // dev only
-        })
+        policy.SetIsOriginAllowed(origin => IsAllowedOrigin(origin, isDevelopment))
             .AllowAnyHeader()
             .AllowAnyMethod()
             .AllowCredentials();
     });
 });
+
 builder.Services.AddGrpc();
 builder.Services.AddResponseCompression(opts =>
 {
@@ -98,7 +91,7 @@ var app = builder.Build();
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {
-    app.UseWebAssemblyDebugging();
+    app.UseDeveloperExceptionPage();
 }
 else
 {
@@ -116,15 +109,7 @@ if (!EF.IsDesignTime)
     await maintenance.InitializeAsync();
 }
 
-// Configure the HTTP request pipeline.
-if (app.Environment.IsDevelopment())
-{
-    app.UseWebAssemblyDebugging();
-}
-else
-{
-    app.UseExceptionHandler("/Error");
-}
+app.UseResponseCompression();
 
 app.UseCors(corsPolicyName);
 
@@ -133,13 +118,17 @@ app.UseCors(corsPolicyName);
 // Add middleware to redirect to www domain, except on localhost
 app.Use(async (context, next) =>
 {
-    if (context.Request.Host.Host != "localhost"
-    && !context.Request.Host.Host.StartsWith("www.")
-    && !context.Request.Host.Host.Contains("azurewebsites")
-    && !context.Request.Host.Host.StartsWith("api."))
+    var host = context.Request.Host;
+    if (host.HasValue
+        && host.Host != "localhost"
+        && !host.Host.StartsWith("www.", StringComparison.OrdinalIgnoreCase)
+        && !host.Host.Contains("azurewebsites", StringComparison.OrdinalIgnoreCase)
+        && !host.Host.StartsWith("api.", StringComparison.OrdinalIgnoreCase))
     {
-        var newUrl = $"{context.Request.Scheme}://www.{context.Request.Host.Host}{context.Request.Path}{context.Request.QueryString}";
-        context.Response.Redirect(newUrl, permanent: true);
+        var newUrl = $"{context.Request.Scheme}://www.{host.Host}{context.Request.Path}{context.Request.QueryString}";
+
+        // 308 keeps the HTTP method and the body, which a 301 (or 302) does not guarantee for API clients.
+        context.Response.Redirect(newUrl, permanent: true, preserveMethod: true);
         return;
     }
     await next();
@@ -167,5 +156,24 @@ app.MapFallbackToFile("index.html");
 
 app.Run();
 
+// Only the public xmas402 hosts may call the API with credentials. Matching the domain with a leading dot
+// keeps look-alike hosts such as "evil-xmas402.com" out.
+static bool IsAllowedOrigin(string origin, bool isDevelopment)
+{
+    if (!Uri.TryCreate(origin, UriKind.Absolute, out var uri))
+    {
+        return false;
+    }
 
+    if (MatchesDomain(uri.Host, "xmas402.com") || MatchesDomain(uri.Host, "xmas402.pages.dev"))
+    {
+        return true;
+    }
 
+    // The Blazor client runs on a different port than the API during local development.
+    return isDevelopment && uri.IsLoopback;
+}
+
+static bool MatchesDomain(string host, string domain) =>
+    host.Equals(domain, StringComparison.OrdinalIgnoreCase)
+    || host.EndsWith($".{domain}", StringComparison.OrdinalIgnoreCase);

@@ -141,7 +141,12 @@ h1 {
 .w {
     background-color: #5c3a21;
     border: 1px solid #3e2614;
+    cursor: crosshair; /* Every block of the tree can be turned into a light */
 }
+
+    .w:hover {
+        border-color: #8a5a33;
+    }
 
 .s {
     background-color: #ffff00;
@@ -159,16 +164,19 @@ h1 {
 
 .r {
     background-color: #ff0000;
+    color: #ff0000; /* makes the blink glow match the ball */
     animation-delay: 0.2s;
 }
 
 .b {
     background-color: #0000ff;
+    color: #0000ff;
     animation-delay: 0.5s;
 }
 
 .y {
     background-color: #ffff00;
+    color: #ffff00;
     animation-delay: 0.8s;
 }
 
@@ -417,6 +425,18 @@ footer {
     z-index: 10;
     user-select: none;
     pointer-events: none;
+    /* Falls over the whole viewport, regardless of page height or scroll position. */
+    animation: snowfall 8s linear forwards;
+}
+
+@keyframes snowfall {
+    from {
+        transform: translateY(0);
+    }
+
+    to {
+        transform: translateY(100vh);
+    }
 }
 
 .blink-text {

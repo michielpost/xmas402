@@ -31,21 +31,25 @@ public class BaseMetaMaskPage : ComponentBase, IDisposable
     protected long SelectedChainId { get; set; }
     protected IEthereumHostProvider? _ethereumHostProvider;
 
+    private bool _walletProviderSubscribed;
+
     public string Progress { get; set; } = string.Empty;
 
     protected override void OnInitialized()
     {
-        Console.WriteLine("OnInitialized??");
-
         if (OperatingSystem.IsBrowser())
         {
             //metamask is selected
             _ethereumHostProvider = selectedHostProviderService.SelectedHost;
-            _ethereumHostProvider.SelectedAccountChanged += HostProvider_SelectedAccountChanged;
+            if (_ethereumHostProvider != null)
+            {
+                _ethereumHostProvider.SelectedAccountChanged += HostProvider_SelectedAccountChanged;
+            }
 
             WalletProvider.PrepareWallet += WalletProvider_PrepareWallet;
             WalletProvider.PaymentSelected += WalletProvider_PaymentSelected;
             WalletProvider.HeaderCreated += WalletProvider_HeaderCreated;
+            _walletProviderSubscribed = true;
         }
     }
 
@@ -54,10 +58,16 @@ public class BaseMetaMaskPage : ComponentBase, IDisposable
         if (_ethereumHostProvider != null)
         {
             _ethereumHostProvider.SelectedAccountChanged -= HostProvider_SelectedAccountChanged;
+        }
 
+        // The wallet provider is a singleton that outlives the page, so the handlers must be released even
+        // when no ethereum host provider was available.
+        if (_walletProviderSubscribed)
+        {
             WalletProvider.PrepareWallet -= WalletProvider_PrepareWallet;
             WalletProvider.PaymentSelected -= WalletProvider_PaymentSelected;
             WalletProvider.HeaderCreated -= WalletProvider_HeaderCreated;
+            _walletProviderSubscribed = false;
         }
     }
 
@@ -92,9 +102,18 @@ public class BaseMetaMaskPage : ComponentBase, IDisposable
     {
         SetProgress("Preparing wallet for x402 payment requirements");
 
-        var networks = eventArgs.PaymentRequiredResponse.Accepts.Select(x => x.Network).Distinct();
+        var networks = eventArgs.PaymentRequiredResponse.Accepts
+            .Select(x => x.Network)
+            .Distinct()
+            .ToList();
 
-        if (networks.Count() > 1)
+        if (networks.Count == 0)
+        {
+            SetProgress("The x402 payment requirements do not contain any network");
+            return false;
+        }
+
+        if (networks.Count > 1)
         {
             SetProgress($"Received x402 requirements for these networks: {string.Join(", ", networks)}");
         }
@@ -103,7 +122,7 @@ public class BaseMetaMaskPage : ComponentBase, IDisposable
             SetProgress($"Received x402 requirements for network: {string.Join(", ", networks)}");
         }
 
-        var network = networks.First();
+        var network = networks[0];
 
         //Get known assets
         var assetInfos = AssetInfoProvider.GetAssetInfoByNetwork(network);

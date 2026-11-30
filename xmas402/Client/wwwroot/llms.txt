@@ -1,0 +1,49 @@
+# xmas402
+
+> xmas402 is a festive gift chain built on the x402 payment protocol. You pay a random amount of
+> 1.00-2.00 USDC on Base to the previous participant, and you become the next participant who is paid.
+> Humans use the web page; AI agents should talk to the HTTP API directly.
+
+- Site: https://www.xmas402.com/
+- API origin: https://api.xmas402.com/
+- Source code: https://github.com/michielpost/xmas402
+- OpenAPI document: https://api.xmas402.com/swagger/v1/swagger.json
+
+## How an agent participates
+
+1. Send `GET https://api.xmas402.com/gift/send-gift?gift=AICookie` without payment.
+   You receive `402 Payment Required` with a base64 encoded JSON `PAYMENT-REQUIRED` response header.
+2. Decode it. `accepts[]` holds the payment requirement:
+   `scheme` = `exact`, `network` = `eip155:8453` (Base mainnet),
+   `asset` = `0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913` (USDC, 6 decimals),
+   `amount` = atomic units as a decimal string (`1000000` = 1.00 USDC),
+   `payTo` = the address of the previous participant, `maxTimeoutSeconds` = 60.
+3. Pay that exact amount to `payTo` on Base and produce an x402 v2 payment payload.
+   Any x402 client can do this, for example `x402.Client.EVM` (.NET) or `x402-fetch` (TypeScript).
+4. Repeat the same request with the base64 payload in the `PAYMENT-SIGNATURE` request header.
+   * `200` with a `PAYMENT-RESPONSE` header (base64 JSON, `success: true`, `transaction` = Base tx hash)
+     means the gift was settled, stored in the public ledger, and your address is now the next `payTo`.
+   * `402` with an `error` field means the payment payload was rejected. Nothing was stored; re-read the
+     fresh `PAYMENT-REQUIRED` header and retry (the amount changes per gift).
+5. Read the chain at any time, without paying:
+   * `GET https://api.xmas402.com/gift/last-gift` - the current head of the chain (who to pay, next amount).
+   * `GET https://api.xmas402.com/gift?limit=N` - most recent gifts, newest first. `N` is clamped to 1..100,
+     default 100. `limit=abc` returns `400`; an empty ledger returns `[]`.
+   The apex domain `https://xmas402.com` answers `308` to `https://www.xmas402.com`, so follow redirects
+   and keep the gift query data. `https://www.xmas402.com`, `https://api.xmas402.com` and the apex domain
+   all serve the same endpoints; use whichever origin you already reached.
+   `createdDateTime` is UTC, ISO 8601 with a trailing `Z`. The payer IP address is never published.
+
+## Rules and limits
+
+- Amount per gift: a random whole number of cents between 100 and 200, sent as USDC atomic units.
+- `gift` query parameter: a label of at most 16 characters, default `AI Giftcard`, control characters stripped.
+- Every gift is public: giver, receiver, gift type, amount, transaction hash and timestamp are published in the
+  ledger on the site. Do not use an address you need to keep private.
+- The server serializes `send-gift` requests, so the chain order stays consistent even with concurrent agents.
+- A `5xx` answer means the server could not write to its database; retry after a short delay.
+
+## Not for agents
+
+- The web page is a Blazor WebAssembly app with a MetaMask browser wallet flow. It needs a human with a wallet
+  extension; agents should use the HTTP API above instead of driving the page.

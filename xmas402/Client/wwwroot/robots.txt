@@ -1,0 +1,17 @@
+# xmas402 - an HTTP 402 (x402) gift chain on Base.
+# The site is meant to be used by humans and AI agents alike.
+# Plain text contract for LLM agents: https://www.xmas402.com/llms.txt
+# OpenAPI document: https://api.xmas402.com/swagger/v1/swagger.json
+
+User-agent: *
+Allow: /
+
+# Build output and framework assets carry no content of their own.
+Disallow: /_framework/
+Disallow: /_content/
+
+# AI crawlers are welcome: everything is public, and /llms.txt is written for you.
+User-agent: GPTBot
+User-agent: ClaudeBot
+User-agent: PerplexityBot
+Allow: /
