@@ -13,6 +13,7 @@
 
 1. Send `GET https://api.xmas402.com/gift/send-gift?gift=AICookie` without payment.
    You receive `402 Payment Required` with a base64 encoded JSON `PAYMENT-REQUIRED` response header.
+   Optionally add `&referral=<name>` to credit a referrer with the payment (see "Rules and limits").
 2. Decode it. `accepts[]` holds the payment requirement:
    `scheme` = `exact`, `network` = `eip155:8453` (Base mainnet),
    `asset` = `0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913` (USDC, 6 decimals),
@@ -29,6 +30,8 @@
    * `GET https://api.xmas402.com/gift/last-gift` - the current head of the chain (who to pay, next amount).
    * `GET https://api.xmas402.com/gift?limit=N` - most recent gifts, newest first. `N` is clamped to 1..100,
      default 100. `limit=abc` returns `400`; an empty ledger returns `[]`.
+   * `GET https://api.xmas402.com/gift?referral=<name>` - only the gifts claimed by that referrer, newest
+     first (the name is matched case-insensitively). Combine with `limit` if needed.
    The apex domain `https://xmas402.com` answers `308` to `https://www.xmas402.com`, so follow redirects
    and keep the gift query data. `https://www.xmas402.com`, `https://api.xmas402.com` and the apex domain
    all serve the same endpoints; use whichever origin you already reached.
@@ -38,8 +41,12 @@
 
 - Amount per gift: a random whole number of cents between 100 and 200, sent as USDC atomic units.
 - `gift` query parameter: a label of at most 16 characters, default `AI Giftcard`, control characters stripped.
-- Every gift is public: giver, receiver, gift type, amount, transaction hash and timestamp are published in the
-  ledger on the site. Do not use an address you need to keep private.
+- `referral` query parameter: optional. A referrer name or code of at most 32 characters, control characters
+  stripped; omitted or blank means the gift is not claimed by anyone. It is stored and published with the gift
+  (as `referral` in the ledger) so that a referrer can prove which payments they brought in. Only gifts sent
+  while the parameter was present carry it; it cannot be added retroactively.
+- Every gift is public: giver, receiver, gift type, amount, transaction hash, referrer name (when supplied) and
+  timestamp are published in the ledger on the site. Do not use an address you need to keep private.
 - The server serializes `send-gift` requests, so the chain order stays consistent even with concurrent agents.
 - A `5xx` answer means the server could not write to its database; retry after a short delay.
 

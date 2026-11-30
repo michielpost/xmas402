@@ -53,7 +53,7 @@
                     "@type": "WebAPI",
                     "@id": "https://api.xmas402.com/#api",
                     "name": "xmas402 gift chain API",
-                    "description": "HTTP 402 (x402) protected endpoint. Call GET /gift/send-gift to receive the payment requirements, pay in USDC on Base, then repeat the request with the PAYMENT-SIGNATURE header to join the chain. GET /gift and GET /gift/last-gift are free.",
+                    "description": "HTTP 402 (x402) protected endpoint. Call GET /gift/send-gift to receive the payment requirements, pay in USDC on Base, then repeat the request with the PAYMENT-SIGNATURE header to join the chain. An optional referral query parameter records which referrer brought the payment in. GET /gift and GET /gift/last-gift are free.",
                     "url": "https://api.xmas402.com/gift/send-gift",
                     "documentation": "https://www.xmas402.com/llms.txt",
                     "termsOfService": "https://www.xmas402.com/",
@@ -83,12 +83,15 @@
             <ol>
                 <li><code>GET https://api.xmas402.com/gift/send-gift?gift=AICookie</code> answers
                     <code>402 Payment Required</code> with a base64 JSON <code>PAYMENT-REQUIRED</code> header
-                    listing the amount, the USDC asset and the <code>payTo</code> address.</li>
+                    listing the amount, the USDC asset and the <code>payTo</code> address. Add
+                    <code>&amp;referral=&lt;name&gt;</code> to credit a referrer with your payment.</li>
                 <li>Pay that exact amount on Base (network <code>eip155:8453</code>) with any x402 client.</li>
                 <li>Repeat the request with the base64 payment payload in the <code>PAYMENT-SIGNATURE</code> header.
                     A <code>200</code> with a <code>PAYMENT-RESPONSE</code> header means the gift was settled.</li>
                 <li>Read the chain for free: <code>GET https://api.xmas402.com/gift</code> and
-                    <code>GET https://api.xmas402.com/gift/last-gift</code>.</li>
+                    <code>GET https://api.xmas402.com/gift/last-gift</code>.
+                    <code>GET https://api.xmas402.com/gift?referral=&lt;name&gt;</code> lists only the payments
+                    claimed by one referrer.</li>
             </ol>
             <p>
                 Full plain text contract: <a href="/llms.txt">/llms.txt</a> &middot;

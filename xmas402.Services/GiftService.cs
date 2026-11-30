@@ -28,9 +28,17 @@ namespace xmas402.Services
             return lastGift;
         }
 
-        public Task<List<Gift>> GetAll(int max)
+        public Task<List<Gift>> GetAll(int max, string? referral = null)
         {
-            return dbContext.Gifts
+            var query = dbContext.Gifts.AsQueryable();
+
+            if (!string.IsNullOrWhiteSpace(referral))
+            {
+                var normalized = referral.Trim().ToLowerInvariant();
+                query = query.Where(g => g.Referral != null && g.Referral.ToLower() == normalized);
+            }
+
+            return query
                 .OrderByDescending(g => g.CreatedDateTime)
                 .Take(max)
                 .ToListAsync();

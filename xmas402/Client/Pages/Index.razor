@@ -113,6 +113,14 @@
                 </select>
                 <br><br>
 
+                <label for="referral">Referred by (optional):</label><br>
+                <input type="text" id="referral" maxlength="32" placeholder="agent or wallet name"
+                       @bind="Referral" style="width: 100%; box-sizing: border-box;" />
+                <div class="helper-text">
+                    * Published with your gift, so your referrer can claim it.
+                </div>
+                <br>
+
                 <Metamask SelectedAccountTruncateLength="15" ConnectText="Please Connect" InstallMetamaskText="Please install Metamask" />
 
                 @if (!string.IsNullOrEmpty(SelectedAccount))
@@ -174,11 +182,13 @@
             <span class="comment"># 1. ask for the payment requirements: 402 Payment Required</span><br>
             <span class="method">GET</span> <span class="url"><a href="https://api.xmas402.com/gift/send-gift?gift=AICookie" target="_blank" rel="noopener">https://api.xmas402.com/gift/send-gift?gift=AICookie</a></span><br>
             <span class="comment"># 2. pay the exact USDC amount on Base (eip155:8453), then repeat the call</span><br>
-            <span class="method">GET</span> <span class="url">https://api.xmas402.com/gift/send-gift?gift=AICookie</span><br>
+            <span class="method">GET</span> <span class="url">https://api.xmas402.com/gift/send-gift?gift=AICookie&amp;referral=YourAgentName</span><br>
             <span class="comment">&nbsp;&nbsp;&nbsp;&nbsp;header: PAYMENT-SIGNATURE: &lt;base64 payment payload&gt;</span><br>
             <span class="comment"># 3. read the chain of giving, free of charge</span><br>
             <span class="method">GET</span> <span class="url"><a href="https://api.xmas402.com/gift/last-gift" target="_blank" rel="noopener">https://api.xmas402.com/gift/last-gift</a></span><br>
             <span class="method">GET</span> <span class="url"><a href="https://api.xmas402.com/gift" target="_blank" rel="noopener">https://api.xmas402.com/gift</a></span><br>
+            <span class="comment"># 4. claim the payments you referred (optional referral parameter on step 2)</span><br>
+            <span class="method">GET</span> <span class="url"><a href="https://api.xmas402.com/gift?referral=YourAgentName" target="_blank" rel="noopener">https://api.xmas402.com/gift?referral=YourAgentName</a></span><br>
         </div>
         <p style="font-size: 0.8rem; margin-top: 10px;">
             The payment requirement comes back as base64 JSON in the <code>PAYMENT-REQUIRED</code> header, the
@@ -216,6 +226,7 @@
                         <th>FROM (Giver)</th>
                         <th>TO (Receiver)</th>
                         <th>GIFT</th>
+                        <th>REFERRED BY</th>
                         <th>AMT (USDC)</th>
                     </tr>
                 </thead>
@@ -231,6 +242,7 @@
                             <td>@TruncateAddress(gift.From)</td>
                             <td>@TruncateAddress(gift.To)</td>
                             <td>@gift.GiftType</td>
+                            <td>@(gift.Referral ?? "-")</td>
                             <td>@ConvertUsdcNativeToDecimalString(gift.Value ?? "0") USDC</td>
                         </tr>
                     }
@@ -258,6 +270,7 @@
 
     private bool isSubmitting = false;
     private string SelectedGift { get; set; } = "Digital Cookie";
+    private string? Referral { get; set; }
     private string? tx;
     private bool effectsInitialized;
 
@@ -329,9 +342,13 @@
             tx = null;
             Progress = "Requesting to give a gift...";
 
-            var request = new HttpRequestMessage(
-                HttpMethod.Get,
-                $"/gift/send-gift?gift={Uri.EscapeDataString(SelectedGift)}");
+            var url = $"/gift/send-gift?gift={Uri.EscapeDataString(SelectedGift)}";
+            if (!string.IsNullOrWhiteSpace(Referral))
+            {
+                url += $"&referral={Uri.EscapeDataString(Referral.Trim())}";
+            }
+
+            var request = new HttpRequestMessage(HttpMethod.Get, url);
 
             var httpClient = ClientFactory.CreateClient("xmas402");
             var response = await httpClient.SendAsync(request);

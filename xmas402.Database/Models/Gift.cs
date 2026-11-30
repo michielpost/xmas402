@@ -28,6 +28,12 @@ namespace xmas402.Database.Models
         [MaxLength(32)]
         public string? GiftType { get; set; }
 
+        /// <summary>
+        /// Optional name or code of the referrer this gift is claimed by.
+        /// </summary>
+        [MaxLength(32)]
+        public string? Referral { get; set; }
+
         public required DateTimeOffset CreatedDateTime { get; set; }
 
         [MaxLength(16)]

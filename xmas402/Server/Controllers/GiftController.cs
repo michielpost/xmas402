@@ -31,6 +31,7 @@ public class GiftController(ApplicationDbContext dbContext,
     private const int MaxCents = 200;
 
     private const string DefaultGiftType = "AI Giftcard";
+    private const int MaxReferralLength = 32;
 
     private static readonly SemaphoreSlim GiftLock = new(1, 1);
 
@@ -44,14 +45,17 @@ public class GiftController(ApplicationDbContext dbContext,
     /// is stored and the endpoint answers 200 with a <see cref="GiftResponse"/>.
     /// </remarks>
     /// <param name="gift">Gift type to give, at most 16 characters.</param>
+    /// <param name="referral">Optional name or code of the referrer this gift is claimed by, at most 32 characters.</param>
     /// <param name="cancellationToken">Cancellation token of the current request.</param>
     [HttpGet]
     [Route("send-gift")]
     [ProducesResponseType(typeof(GiftResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status402PaymentRequired)]
-    public async Task<GiftResponse?> SendGift([FromQuery] string? gift, CancellationToken cancellationToken)
+    public async Task<GiftResponse?> SendGift([FromQuery] string? gift, [FromQuery] string? referral,
+        CancellationToken cancellationToken)
     {
         gift = LimitTo16(string.IsNullOrWhiteSpace(gift) ? DefaultGiftType : gift);
+        referral = LimitTo32Referral(referral);
 
         await GiftLock.WaitAsync(cancellationToken);
         try
@@ -104,6 +108,15 @@ public class GiftController(ApplicationDbContext dbContext,
                                 Description = "Gift type (max length: 16)",
                                 Type = "string"
                             }
+                        },
+                        {
+                            nameof(referral),
+                            new FieldDefenition
+                            {
+                                Required = false,
+                                Description = "Optional name or code of the referrer who sent you here, so that payments can be claimed by them (max length: 32)",
+                                Type = "string"
+                            }
                         }
                     };
 
@@ -143,14 +156,15 @@ public class GiftController(ApplicationDbContext dbContext,
                     Transaction = x402Result.SettlementResponse?.Transaction,
                     Value = payReq.Amount,
                     NextValue = GetRandomAmountInAtomicUnits(),
+                    Referral = referral,
                     Ip = shortIp
                 };
 
                 dbContext.Gifts.Add(dbGift);
                 await dbContext.SaveChangesAsync();
 
-                logger.LogInformation("Gift {GiftType} received from {Payer}, next amount {NextAmount}",
-                    gift, payer, dbGift.NextValue);
+                logger.LogInformation("Gift {GiftType} received from {Payer} referred by {Referral}, next amount {NextAmount}",
+                    gift, payer, referral ?? "nobody", dbGift.NextValue);
             }
             catch (Exception ex)
             {
@@ -171,12 +185,13 @@ public class GiftController(ApplicationDbContext dbContext,
     /// The public gift ledger, most recent first. Free of charge so that agents can inspect the chain.
     /// </summary>
     /// <param name="limit">Maximum number of gifts to return, between 1 and 100.</param>
+    /// <param name="referral">Optional referral name or code; only gifts claimed by that referrer are returned.</param>
     [HttpGet]
     [Route("")]
     [ProducesResponseType(typeof(List<SharedGift>), StatusCodes.Status200OK)]
-    public async Task<List<SharedGift>> GetGifts([FromQuery] int limit = 100)
+    public async Task<List<SharedGift>> GetGifts([FromQuery] int limit = 100, [FromQuery] string? referral = null)
     {
-        var gifts = await giftService.GetAll(Math.Clamp(limit, 1, 100));
+        var gifts = await giftService.GetAll(Math.Clamp(limit, 1, 100), referral);
 
         return [.. gifts.Select(GiftExtensions.ToGift)];
     }
@@ -247,7 +262,23 @@ public class GiftController(ApplicationDbContext dbContext,
     /// <summary>
     /// Truncates a gift type to the 16 characters the database allows after removing control characters.
     /// </summary>
-    public static string LimitTo16(string input)
+    public static string LimitTo16(string input) => LimitTo(input, 16);
+
+    /// <summary>
+    /// Sanitizes an optional referral name: control characters are removed, the value is trimmed and truncated
+    /// to the 32 characters the database allows. A blank value means the gift is not claimed by a referrer.
+    /// </summary>
+    public static string? LimitTo32Referral(string? input)
+    {
+        if (string.IsNullOrWhiteSpace(input))
+            return null;
+
+        var referral = LimitTo(input, MaxReferralLength);
+
+        return referral.Length == 0 ? null : referral;
+    }
+
+    private static string LimitTo(string input, int maxLength)
     {
         if (string.IsNullOrEmpty(input))
             return input;
@@ -255,8 +286,8 @@ public class GiftController(ApplicationDbContext dbContext,
         var withoutControlCharacters = new string([.. input.Where(c => !char.IsControl(c))]);
         var trimmed = withoutControlCharacters.Trim();
 
-        return trimmed.Length <= 16
+        return trimmed.Length <= maxLength
             ? trimmed
-            : trimmed[..16];
+            : trimmed[..maxLength];
     }
 }

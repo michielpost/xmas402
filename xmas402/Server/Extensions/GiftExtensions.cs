@@ -21,6 +21,7 @@
                 Transaction = gift.Transaction,
                 Value = gift.Value,
                 NextValue = gift.NextValue,
+                Referral = gift.Referral,
             };
         }
     }

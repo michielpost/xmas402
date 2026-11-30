@@ -62,6 +62,10 @@ There is no test project. Verify changes with a build plus a request against a r
   and output schema. Keep it accurate when parameters or responses change.
 - `GET /gift` and `GET /gift/last-gift` are free, read-only endpoints for agents; they return
   `xmas402.Shared.Models.Gift`, which deliberately omits the stored IP address.
+- `referral` is an optional `send-gift` query parameter: a name or code of at most 32 characters (control
+  characters stripped) that lets a promotion referrer prove which payments they brought in. It is stored on the
+  gift, published as `Referral` in the shared model, and filterable with `GET /gift?referral=<name>` (matched
+  case-insensitively). It never influences the amount.
 - Database schema changes are EF Core migrations in `xmas402.Database/Migrations`; the server applies pending
   migrations at startup. Add one with
   `dotnet ef migrations add <Name> --project xmas402.Database --startup-project xmas402/Server`.
